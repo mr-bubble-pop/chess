@@ -1,0 +1,234 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  GODOT_RELEASE_TAG: "4.7.2-stable"
+  GODOT_TEMPLATES_DIR: "4.7.2.stable"
+  GODOT_LINUX_SHA512: "9aa00f7a605200940bce3027a567b782f49bd8e940dd66ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+  GODOT_TEMPLATES_SHA512: "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+  STOCKFISH_TAG: "sf_19"
+  STOCKFISH_JS_TAG: "v19.0.2"
+
+jobs:
+  release:
+    name: Build & Publish Cross-Platform Release (GPLv3 + Stockfish 19)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup JDK 17 (for Android Gradle builds)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot binary and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/godot-ci/${{ env.GODOT_RELEASE_TAG }}
+            ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}
+          key: godot-linux-${{ env.GODOT_RELEASE_TAG }}-v1
+
+      - name: Install Godot ${{ env.GODOT_RELEASE_TAG }} and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          BIN_DIR="$HOME/.cache/godot-ci/${GODOT_RELEASE_TAG}"
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATES_DIR}"
+          mkdir -p "$BIN_DIR" "$TPL_DIR"
+
+          curl -fsSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64.zip" \
+            -o /tmp/godot.zip
+          echo "${GODOT_LINUX_SHA512}  /tmp/godot.zip" | sha512sum -c -
+          unzip -q /tmp/godot.zip -d "$BIN_DIR"
+          mv "$BIN_DIR/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64" "$BIN_DIR/godot"
+          chmod +x "$BIN_DIR/godot"
+          rm -f /tmp/godot.zip
+
+          curl -fsSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}/Godot_v${GODOT_RELEASE_TAG}_export_templates.tpz" \
+            -o /tmp/templates.tpz
+          echo "${GODOT_TEMPLATES_SHA512}  /tmp/templates.tpz" | sha512sum -c -
+          unzip -q /tmp/templates.tpz -d /tmp/templates-extract
+          mv /tmp/templates-extract/templates/* "$TPL_DIR/"
+          rm -rf /tmp/templates.tpz /tmp/templates-extract
+
+      - name: Cache Stockfish 19 binaries (all platforms)
+        id: sf-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/stockfish-release
+          key: stockfish-release-${{ env.STOCKFISH_TAG }}-${{ env.STOCKFISH_JS_TAG }}-v1
+
+      - name: Fetch Stockfish 19 binaries for all platforms
+        if: steps.sf-cache.outputs.cache-hit != 'true'
+        run: |
+          chmod +x scripts/fetch_stockfish.sh
+          ./scripts/fetch_stockfish.sh all "$HOME/.cache/stockfish-release"
+
+      - name: Add Godot to PATH
+        run: echo "$HOME/.cache/godot-ci/${GODOT_RELEASE_TAG}" >> "$GITHUB_PATH"
+
+      - name: Import project and run Stockfish 19 smoke tests
+        env:
+          STOCKFISH_PATH: ${{ runner.home }}/.cache/stockfish-release/linux/stockfish
+        run: |
+          godot --headless --path game --import
+          godot --headless --path game --script ../scripts/ci_smoke_test.gd
+
+      - name: Export Web, Linux, Windows, and macOS builds
+        run: |
+          set -euo pipefail
+          mkdir -p build/web build/linux build/windows build/macos dist
+
+          godot --headless --path game --export-release "Web" ../build/web/index.html
+          godot --headless --path game --export-release "Linux" ../build/linux/chess.x86_64
+          godot --headless --path game --export-release "Windows Desktop" ../build/windows/chess.exe
+          godot --headless --path game --export-release "macOS" ../build/macos/chess-macos.zip
+
+      - name: Export Android build (APK + Play Store AAB with bundled libstockfish.so)
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f /tmp/release.keystore' EXIT
+          if [ -z "${ANDROID_HOME:-}" ]; then
+            echo "Error: ANDROID_HOME is not set on this runner." >&2
+            exit 1
+          fi
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATES_DIR}"
+
+          # Prepare Godot Android Gradle template and bundle official Stockfish 19 arm64 as libstockfish.so
+          rm -rf game/android/build
+          mkdir -p game/android/build build/android
+          unzip -q "$TPL_DIR/android_source.zip" -d game/android/build
+          echo "${GODOT_TEMPLATES_DIR}" > game/android/.build_version
+          mkdir -p game/android/build/libs/release/arm64-v8a game/android/build/libs/debug/arm64-v8a
+          cp "$HOME/.cache/stockfish-release/android/arm64-v8a/libstockfish.so" game/android/build/libs/release/arm64-v8a/libstockfish.so
+          cp "$HOME/.cache/stockfish-release/android/arm64-v8a/libstockfish.so" game/android/build/libs/debug/arm64-v8a/libstockfish.so
+
+          # Ensure a debug keystore exists for sideloadable debug APK signing
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          # Configure Godot editor Android SDK and debug keystore paths
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.7.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${HOME}/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+          # Always export a debug-signed sideloadable APK
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH="${HOME}/.android/debug.keystore" \
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER="androiddebugkey" \
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD="android" \
+            godot --headless --path game --export-debug "Android (APK)" "../build/android/chess-arm64-${TAG}.apk"
+          cp "build/android/chess-arm64-${TAG}.apk" "dist/chess-android-arm64-${TAG}.apk"
+
+          # If Google Play upload keystore secrets are configured, also build a signed Play Store AAB
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASS:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/release.keystore
+            chmod 600 /tmp/release.keystore
+            GODOT_ANDROID_KEYSTORE_RELEASE_PATH="/tmp/release.keystore" \
+            GODOT_ANDROID_KEYSTORE_RELEASE_USER="${ANDROID_KEY_ALIAS}" \
+            GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="${ANDROID_KEYSTORE_PASS}" \
+              godot --headless --path game --export-release "Android (Play Store AAB)" "../build/android/chess-playstore-${TAG}.aab"
+            cp "build/android/chess-playstore-${TAG}.aab" "dist/chess-android-playstore-${TAG}.aab"
+          else
+            echo "Play Store keystore secrets not set; skipping signed AAB (see docs/ANDROID_PLAY_STORE.md)."
+          fi
+
+      - name: Package release archives with Stockfish 19, GPLv3 license, and checksums
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          SF_DIR="$HOME/.cache/stockfish-release"
+
+          # Web archive (installable PWA + single-threaded Stockfish 19 WASM + bridge)
+          python3 scripts/finalize_web_export.py build/web "$SF_DIR/web"
+          (cd build/web && zip -qr "../../dist/chess-web-${TAG}.zip" .)
+
+          # Linux x86_64 archive (bundled Stockfish 19 binary)
+          chmod +x build/linux/chess.x86_64
+          cp "$SF_DIR/linux/stockfish" build/linux/stockfish
+          chmod +x build/linux/stockfish
+          cp LICENSE THIRD_PARTY_NOTICES.md build/linux/
+          tar -czf "dist/chess-linux-x86_64-${TAG}.tar.gz" -C build/linux .
+
+          # Windows x86_64 archive (bundled Stockfish 19 binary)
+          cp "$SF_DIR/windows/stockfish.exe" build/windows/stockfish.exe
+          cp LICENSE THIRD_PARTY_NOTICES.md build/windows/
+          (cd build/windows && zip -qr "../../dist/chess-windows-x86_64-${TAG}.zip" .)
+
+          # macOS Universal archive (bundled Stockfish 19 inside .app/Contents/MacOS)
+          mkdir -p build/macos-pkg
+          unzip -q build/macos/chess-macos.zip -d build/macos-pkg
+          APP_DIR="$(find build/macos-pkg -maxdepth 1 -name '*.app' | head -n 1 || true)"
+          if [ -z "$APP_DIR" ]; then
+            echo "Error: could not locate exported .app bundle in build/macos/chess-macos.zip" >&2
+            exit 1
+          fi
+          cp "$SF_DIR/macos/stockfish" "$APP_DIR/Contents/MacOS/stockfish"
+          chmod +x "$APP_DIR/Contents/MacOS/stockfish"
+          cp LICENSE THIRD_PARTY_NOTICES.md build/macos-pkg/
+          (cd build/macos-pkg && zip -qry "../../dist/chess-macos-${TAG}.zip" .)
+
+          # Checksums
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "Chess ${TAG}" \
+              --generate-notes
+          fi

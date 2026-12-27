@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sunny Square Chess — Kid-Friendly Interactive Prototype</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand" onclick="showScreen('home')">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 45 45" fill="none">
+            <path d="M13 34 C13 24 17 20 19 18 C16 18 13 19 12 16 C12 13 17 9 23 9 C28 9 32 13 32 21 C32 26 31 30 32 34 Z" fill="#ffffff"/>
+            <rect x="10" y="34" width="25" height="5" rx="2.5" fill="#ffffff"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Sunny Square Chess</div>
+          <div class="brand-sub">Kid-Friendly Chess Prototype (Godot 4 + Rust Plan)</div>
+        </div>
+      </div>
+
+      <nav class="nav-pills" aria-label="Main Navigation">
+        <button class="nav-btn active" data-screen="home" onclick="showScreen('home')">🏠 Home & Opponents</button>
+        <button class="nav-btn" data-screen="dynamic" onclick="showScreen('dynamic')">✨ Dynamic Coach</button>
+        <button class="nav-btn" data-screen="custom" onclick="showScreen('custom')">🎚️ Pick Level</button>
+        <button class="nav-btn" data-screen="play" onclick="showScreen('play')">♟️ Play Board</button>
+        <button class="nav-btn" data-screen="openings" onclick="showScreen('openings')">🗺️ Openings</button>
+        <button class="nav-btn" data-screen="review" onclick="showScreen('review')">⭐ Game Review</button>
+      </nav>
+
+      <span class="proto-pill">Interactive Scope Prototype</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- ==================== SCREEN 1: HOME & CHARACTERS ==================== -->
+    <section id="screen-home" class="screen active">
+      <div class="hero">
+        <div>
+          <h1>Play Chess with Friendly Characters! 👑</h1>
+          <p>
+            Pick a pretend chess buddy with their own personality and skill level, play with
+            <strong>Coach Leo</strong> who automatically adapts to your skill, or dial in any exact level you want.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-teal" onclick="startDynamicGame()">✨ Play Coach Leo (Adapts to You)</button>
+          <button class="btn btn-coral" onclick="showScreen('custom')">🎚️ Pick Your Level</button>
+          <button class="btn btn-soft" onclick="openDemoReview()">⭐ Preview Game Review</button>
+        </div>
+      </div>
+
+      <!-- 3 Core Play Modes -->
+      <div class="mode-grid">
+        <div class="mode-card friends">
+          <div class="mode-header">
+            <img class="mode-avatar" src="assets/characters/pip.jpg" alt="Pip character avatar" />
+            <div>
+              <span class="mode-badge badge-blue">Mode 1 · Characters</span>
+              <h2>Play a Chess Buddy</h2>
+            </div>
+          </div>
+          <p>Each character has their own portrait, friendly reactions, favorite openings, and playstyle—from curious beginners to sharp club champs.</p>
+          <button class="btn btn-primary btn-sm" onclick="document.getElementById('character-roster').scrollIntoView({behavior:'smooth'})">Meet the Characters ↓</button>
+        </div>
+
+        <div class="mode-card dynamic">
+          <div class="mode-header">
+            <img class="mode-avatar" src="assets/characters/leo.jpg" alt="Coach Leo avatar" />
+            <div>
+              <span class="mode-badge badge-teal">Mode 2 · Dynamic Skill</span>
+              <h2>Coach Leo (Grows With You)</h2>
+            </div>
+          </div>
+          <p>Never too easy, never too frustrating! Coach Leo tracks how you're doing and gently adjusts strength up or down to keep games exciting.</p>
+          <button class="btn btn-teal btn-sm" onclick="showScreen('dynamic')">See How Dynamic Skill Works →</button>
+        </div>
+
+        <div class="mode-card custom">
+          <div class="mode-header">
+            <img class="mode-avatar" src="assets/characters/barnaby.jpg" alt="Custom Level avatar" />
+            <div>
+              <span class="mode-badge badge-gold">Mode 3 · Pick Your Level</span>
+              <h2>Choose Exact Level & Style</h2>
+            </div>
+          </div>
+          <p>Slide from Level 1 (Just Learning) to Level 10 (Grandmaster) and pick whether the bot plays playful, bold, careful, or tricky chess.</p>
+          <button class="btn btn-coral btn-sm" onclick="showScreen('custom')">Open Level Picker →</button>
+        </div>
+      </div>
+
+      <div id="character-roster" class="section-title">
+        <h2>Meet Your Pretend Chess Friends</h2>
+        <span>Click any character to start a live playable game!</span>
+      </div>
+
+      <div id="char-grid" class="char-grid"></div>
+    </section>
+
+    <!-- ==================== SCREEN 2: DYNAMIC SKILL ==================== -->
+    <section id="screen-dynamic" class="screen">
+      <div class="panel">
+        <div class="dynamic-showcase">
+          <div class="leo-big-card">
+            <img src="assets/characters/leo.jpg" alt="Coach Leo" />
+            <h2 style="margin: 12px 0 4px;">Coach Leo</h2>
+            <span class="mode-badge badge-teal">Dynamic Skill · Always Matches You</span>
+            <p style="font-size:0.88rem; color:var(--text-muted); margin-top:8px;">
+              "Win or lose, we learn together! I'll match your pace so every game feels awesome."
+            </p>
+          </div>
+
+          <div>
+            <h1 style="margin:0 0 8px; font-size:1.7rem;">How Dynamic Skill Works ✨</h1>
+            <p style="color:var(--text-muted); line-height:1.5; margin:0 0 18px;">
+              Instead of guessing a number, Coach Leo watches your moves and wins to keep games in the
+              <strong>"just-right" fun zone</strong> (aiming for exciting ~50/50 battles).
+            </p>
+
+            <div class="card-box" style="margin-bottom:16px;">
+              <h3>
+                <span>Your Current Comfort Level</span>
+                <strong id="dyn-elo-label" style="color:var(--teal-dark);">Level 650 (Explorer)</strong>
+              </h3>
+              <div class="comfort-meter">
+                <div id="dyn-meter-fill" class="comfort-fill" style="width: 28%;"></div>
+              </div>
+              <div class="slider-labels">
+                <span>🌱 350 Starter</span>
+                <span>🧭 800 Explorer</span>
+                <span>🛡️ 1250 Club</span>
+                <span>🏆 1800+ Star</span>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;">
+                <button class="btn btn-soft btn-sm" onclick="setDynamicStart(450)">🌱 I'm Brand New (450)</button>
+                <button class="btn btn-soft btn-sm" onclick="setDynamicStart(750)">🧭 I Know the Basics (750)</button>
+                <button class="btn btn-soft btn-sm" onclick="setDynamicStart(1150)">🛡️ I Play Pretty Well (1150)</button>
+              </div>
+            </div>
+
+            <div class="mode-grid" style="margin-bottom:18px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));">
+              <div class="card-box">
+                <strong>📈 When You're Winning</strong>
+                <p style="font-size:0.84rem; color:var(--text-muted); margin:6px 0 0;">Leo quietly steps up +40 to +80 skill points and introduces clever tactics.</p>
+              </div>
+              <div class="card-box">
+                <strong>🤝 When You're Stuck</strong>
+                <p style="font-size:0.84rem; color:var(--text-muted); margin:6px 0 0;">Leo eases back gently and offers friendly hints if a piece is in danger.</p>
+              </div>
+              <div class="card-box">
+                <strong>🌟 No Harsh Penalties</strong>
+                <p style="font-size:0.84rem; color:var(--text-muted); margin:6px 0 0;">Kids earn stars for good ideas and finished games—not scary red rating drops.</p>
+              </div>
+            </div>
+
+            <button class="btn btn-teal" onclick="startDynamicGame()">♟️ Start Playing with Coach Leo</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: PICK YOUR LEVEL (CUSTOM) ==================== -->
+    <section id="screen-custom" class="screen">
+      <div class="section-title">
+        <h2>🎚️ Pick Your Exact Level</h2>
+        <span>Choose any difficulty from Level 1 to Level 10, plus personality & kid helpers</span>
+      </div>
+
+      <div class="custom-grid">
+        <div class="panel">
+          <div class="level-readout">
+            <div>
+              <div style="font-size:0.82rem; font-weight:800; color:var(--text-muted); text-transform:uppercase;">Selected Challenge</div>
+              <div id="custom-tier-name" class="level-big">Level 3 · Knight Hopper</div>
+              <div id="custom-tier-desc" style="font-size:0.88rem; color:var(--text-muted);">Knows basic captures and forks, but still leaves chances for you!</div>
+            </div>
+            <div style="text-align:right;">
+              <div id="custom-elo-pill" class="mode-badge badge-coral" style="font-size:0.9rem;">~700 Elo</div>
+              <div id="custom-stars" style="color:#f59e0b; font-size:1.1rem; margin-top:4px;">★★★☆☆☆☆☆☆☆</div>
+            </div>
+          </div>
+
+          <div class="slider-wrap">
+            <input id="level-slider" type="range" min="1" max="10" value="3" oninput="updateCustomLevel()" />
+            <div class="slider-labels">
+              <span>Lv 1 (350)</span>
+              <span>Lv 3 (700)</span>
+              <span>Lv 5 (1050)</span>
+              <span>Lv 8 (1600)</span>
+              <span>Lv 10 (2100)</span>
+            </div>
+          </div>
+
+          <h3 style="margin: 12px 0 8px;">Choose Bot Playstyle</h3>
+          <div id="style-options" class="style-options">
+            <button class="style-chip selected" data-style="balanced" onclick="selectCustomStyle('balanced', this)">
+              <strong>⚖️ Friendly & Balanced</strong>
+              <small>A healthy mix of solid moves and fun attacks</small>
+            </button>
+            <button class="style-chip" data-style="tricky" onclick="selectCustomStyle('tricky', this)">
+              <strong>🦊 Tricky Knight Lover</strong>
+              <small>Loves jumping knights and sneaky forks</small>
+            </button>
+            <button class="style-chip" data-style="aggressive" onclick="selectCustomStyle('aggressive', this)">
+              <strong>🚀 Bold Attacker</strong>
+              <small>Pushes forward fast and loves king attacks</small>
+            </button>
+            <button class="style-chip" data-style="solid" onclick="selectCustomStyle('solid', this)">
+              <strong>🏰 Careful Defender</strong>
+              <small>Protects pieces tightly and plays classic openings</small>
+            </button>
+          </div>
+
+          <button class="btn btn-coral" style="width:100%;" onclick="startCustomGame()">♟️ Play Custom Match</button>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin-top:0;">Kid-Friendly Helper Settings 🎒</h3>
+          <p style="font-size:0.88rem; color:var(--text-muted); margin-top:0;">Parents or kids can toggle helpers anytime:</p>
+          <div class="toggle-list">
+            <label class="toggle-row">
+              <span>🟢 Show Legal Move Dots</span>
+              <input id="opt-dots" type="checkbox" checked />
+            </label>
+            <label class="toggle-row">
+              <span>↩️ Allow Friendly Takebacks</span>
+              <input id="opt-undo" type="checkbox" checked />
+            </label>
+            <label class="toggle-row">
+              <span>📊 Show Live Move Rankings & Odds</span>
+              <input id="opt-probs" type="checkbox" checked />
+            </label>
+            <label class="toggle-row">
+              <span>💬 Character Speech Bubbles</span>
+              <input id="opt-chat" type="checkbox" checked />
+            </label>
+          </div>
+
+          <div class="card-box" style="margin-top:16px; background:#fffbeb; border-color:#fde68a;">
+            <strong>🦀 Powered by Rust in the Full Game</strong>
+            <p style="font-size:0.83rem; color:var(--text-muted); margin:6px 0 0; line-height:1.45;">
+              In the full Godot + Rust build, every level uses our native Rust engine's personality weights, opening book, and softmax move sampling—so it runs smoothly offline on Web, Android, Linux, and Windows!
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 4: PLAYABLE BOARD ==================== -->
+    <section id="screen-play" class="screen">
+      <div class="play-layout">
+        <div>
+          <!-- Opponent Banner -->
+          <div class="opponent-banner">
+            <img id="play-opp-img" src="assets/characters/pip.jpg" alt="Opponent" />
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                <div>
+                  <strong id="play-opp-name" style="font-size:1.08rem;">Pip</strong>
+                  <span id="play-opp-badge" class="mode-badge badge-blue" style="margin-left:6px;">400 Elo · Playful</span>
+                </div>
+                <span id="play-opening-pill" class="tag" style="background:#fef3c7; color:#92400e;">📖 Starting Position</span>
+              </div>
+              <div id="play-speech" class="speech-bubble">
+                "Hi! I'm Pip! Click any white piece to see where it can move!"
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Mode Live Indicator (only shown for Coach Leo) -->
+          <div id="live-dynamic-bar" class="card-box" style="display:none; margin-bottom:12px; background:#f0fdfa; border-color:#99f6e4;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong>✨ Dynamic Skill Active: <span id="live-dyn-elo">650</span> Elo</strong>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-soft btn-sm" onclick="nudgeDynamic(-75)">Easier (-75)</button>
+                <button class="btn btn-soft btn-sm" onclick="nudgeDynamic(75)">Harder (+75)</button>
+              </div>
+            </div>
+            <div style="font-size:0.8rem; color:#0f766e; margin-top:4px;" id="live-dyn-note">
+              Coach Leo automatically adjusts after strong streaks or tough moments!
+            </div>
+          </div>
+
+          <!-- Chessboard -->
+          <div class="board-shell">
+            <div id="play-board" class="chessboard"></div>
+            <svg id="play-overlay" class="board-overlay-svg" viewBox="0 0 800 800"></svg>
+          </div>
+
+          <!-- Bottom Player Strip -->
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; gap:10px; flex-wrap:wrap;">
+            <div id="play-status" class="status-banner" style="flex:1;">
+              <span>Your turn! (White)</span>
+              <span id="play-turn-dot">⚪</span>
+            </div>
+            <div class="theme-dots" title="Board Theme">
+              <button class="theme-dot active" style="background:#78a85c;" onclick="setBoardTheme('', this)" title="Sunny Meadow"></button>
+              <button class="theme-dot" style="background:#b68052;" onclick="setBoardTheme('theme-wood', this)" title="Cozy Wood"></button>
+              <button class="theme-dot" style="background:#5b78b8;" onclick="setBoardTheme('theme-space', this)" title="Starlight Blue"></button>
+              <button class="theme-dot" style="background:#9369a8;" onclick="setBoardTheme('theme-castle', this)" title="Berry Castle"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Side Stack -->
+        <div class="side-stack">
+          <div class="card-box">
+            <h3>Kid Helpers & Controls</h3>
+            <div class="toolbar">
+              <button class="btn btn-primary btn-sm" onclick="showHint()">💡 Hint</button>
+              <button class="btn btn-soft btn-sm" onclick="undoTurn()">↩️ Undo</button>
+              <button class="btn btn-soft btn-sm" onclick="resetCurrentGame()">🔄 Restart</button>
+              <button class="btn btn-teal btn-sm" onclick="reviewCurrentGame()">⭐ Review Game</button>
+            </div>
+            <div id="hint-text" style="font-size:0.84rem; color:var(--text-muted); margin-top:9px; min-height:18px;">
+              Tip: Click a piece to highlight its legal moves, or tap Hint for a friendly arrow!
+            </div>
+          </div>
+
+          <!-- Move Ranking & Probability Preview -->
+          <div id="prob-card" class="card-box">
+            <h3>
+              <span>📊 Live Move Rankings</span>
+              <span class="tag">Engine vs Human</span>
+            </h3>
+            <p style="font-size:0.78rem; color:var(--text-muted); margin:0 0 9px;">
+              Preview of the move-probability feature (click any move to highlight it):
+            </p>
+            <div id="prob-list" class="prob-list"></div>
+          </div>
+
+          <!-- Move History -->
+          <div class="card-box">
+            <h3>📝 Moves Played</h3>
+            <div id="move-list" class="move-list">
+              <span class="move-num">—</span><span>No moves yet</span><span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 5: OPENING EXPLORER ==================== -->
+    <section id="screen-openings" class="screen">
+      <div class="section-title">
+        <h2>🗺️ Opening Adventures (Explorer & Trainer)</h2>
+        <span>Kid-friendly stories for famous chess openings with step-by-step arrows</span>
+      </div>
+
+      <div class="opening-layout">
+        <div id="opening-list" class="opening-list"></div>
+
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+            <div>
+              <span id="op-eco" class="mode-badge badge-teal">C50 · Italian Game</span>
+              <h2 id="op-title" style="margin:4px 0 4px;">The Classic Castle Dash</h2>
+              <p id="op-summary" style="margin:0; color:var(--text-muted); font-size:0.9rem;"></p>
+            </div>
+            <button class="btn btn-coral btn-sm" onclick="practiceCurrentOpening()">♟️ Practice This vs Coach Leo</button>
+          </div>
+
+          <div style="display:grid; grid-template-columns: minmax(260px, 420px) 1fr; gap:18px; align-items:start;">
+            <div>
+              <div class="board-shell" style="max-width:420px;">
+                <div id="opening-board" class="chessboard"></div>
+                <svg id="opening-overlay" class="board-overlay-svg" viewBox="0 0 800 800"></svg>
+              </div>
+              <div style="display:flex; justify-content:center; gap:8px; margin-top:12px;">
+                <button class="btn btn-soft btn-sm" onclick="stepOpening(0)">⏮ Start</button>
+                <button class="btn btn-soft btn-sm" onclick="stepOpening(openingStep - 1)">◀ Prev</button>
+                <span id="op-step-badge" class="tag" style="padding:7px 12px;">Move 0 / 6</span>
+                <button class="btn btn-primary btn-sm" onclick="stepOpening(openingStep + 1)">Next ▶</button>
+              </div>
+            </div>
+
+            <div class="side-stack">
+              <div class="coach-note-box">
+                <img src="assets/characters/leo.jpg" alt="Coach Leo" />
+                <div>
+                  <strong style="font-size:0.92rem;">Coach Leo's Tip</strong>
+                  <p id="op-coach-note" style="margin:4px 0 0; font-size:0.88rem; line-height:1.45; color:#134e4a;"></p>
+                </div>
+              </div>
+              <div class="card-box">
+                <h3>Move Sequence</h3>
+                <div id="op-moves-pills" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 6: POST-GAME REVIEW ==================== -->
+    <section id="screen-review" class="screen">
+      <div class="review-banner">
+        <div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">
+          <div id="rev-ring" class="accuracy-ring" style="--acc-deg: 306deg;">
+            <div id="rev-acc-num" class="accuracy-ring-inner">85%</div>
+          </div>
+          <div>
+            <span class="mode-badge badge-purple">Post-Game Kid-Friendly Review</span>
+            <h2 id="rev-headline" style="margin:4px 0 4px;">Awesome Game! ⭐⭐⭐⭐☆</h2>
+            <p id="rev-sub" style="margin:0; color:var(--text-muted); font-size:0.92rem;">
+              You played a super creative attack and spotted a Brilliant sacrifice!
+            </p>
+            <div id="rev-counts" class="class-pills"></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-soft btn-sm" onclick="loadDemoReview()">🎬 Load Sample Kid's Game</button>
+          <button class="btn btn-primary btn-sm" onclick="showScreen('home')">♟️ Play Another Match</button>
+        </div>
+      </div>
+
+      <div class="play-layout">
+        <div>
+          <div class="board-shell">
+            <div id="review-board" class="chessboard"></div>
+            <svg id="review-overlay" class="board-overlay-svg" viewBox="0 0 800 800"></svg>
+          </div>
+          <div style="display:flex; justify-content:center; gap:8px; margin-top:12px;">
+            <button class="btn btn-soft btn-sm" onclick="selectReviewStep(0)">⏮ Start</button>
+            <button class="btn btn-soft btn-sm" onclick="selectReviewStep(reviewStep - 1)">◀ Prev</button>
+            <span id="rev-step-label" class="tag" style="padding:7px 12px;">Move 1 / 12</span>
+            <button class="btn btn-primary btn-sm" onclick="selectReviewStep(reviewStep + 1)">Next ▶</button>
+          </div>
+        </div>
+
+        <div class="side-stack">
+          <div class="coach-note-box">
+            <img src="assets/characters/leo.jpg" alt="Coach Leo" />
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong id="rev-move-title">Move 1: e4</strong>
+                <span id="rev-move-badge" class="cls-badge cls-book">📖 Book</span>
+              </div>
+              <p id="rev-coach-note" style="margin:6px 0 0; font-size:0.88rem; line-height:1.45; color:#134e4a;"></p>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <h3>📈 Win-Chance Story Graph</h3>
+            <div class="graph-box">
+              <svg id="rev-graph" viewBox="0 0 400 92" width="100%" height="92" preserveAspectRatio="none"></svg>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:0.74rem; color:var(--text-muted); margin-top:4px;">
+              <span>Start</span>
+              <span>Click any move below to jump there!</span>
+              <span>Finish</span>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <h3>Move-by-Move Highlights</h3>
+            <div id="rev-move-list" class="review-moves"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="chess_core.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

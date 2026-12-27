@@ -1,0 +1,35 @@
+; Engine configuration file.
+; Chess — Cross-Platform Open Source Game (GNU GPLv3 License)
+
+config_version=5
+
+[application]
+
+config/name="Chess"
+config/version="1.0.0"
+config/description="All-ages console-style cross-platform chess game with 3D pieces, guided review, opening practice, and adaptive coaching."
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://assets/icons/app_icon.png"
+boot_splash/bg_color=Color(0.063, 0.078, 0.129, 1)
+boot_splash/show_image=true
+boot_splash/image="res://assets/splash/loading_splash.png"
+boot_splash/fullsize=false
+
+[display]
+
+window/size/viewport_width=410
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=6
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=2
+textures/canvas_textures/default_texture_filter=1
+textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.065, 0.08, 0.13, 1)

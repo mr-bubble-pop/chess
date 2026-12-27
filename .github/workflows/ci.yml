@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_RELEASE_TAG: "4.7.2-stable"
+  GODOT_TEMPLATES_DIR: "4.7.2.stable"
+  GODOT_LINUX_SHA512: "9aa00f7a605200940bce3027a567b782f49bd8e940dd66ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65"
+  GODOT_TEMPLATES_SHA512: "ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079"
+  STOCKFISH_TAG: "sf_19"
+  STOCKFISH_JS_TAG: "v19.0.2"
+
+jobs:
+  validate-and-build:
+    name: Test & Export (Godot 4.7.2 + Stockfish 19)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot binary and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/godot-ci/${{ env.GODOT_RELEASE_TAG }}
+            ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}
+          key: godot-linux-${{ env.GODOT_RELEASE_TAG }}-v1
+
+      - name: Install Godot ${{ env.GODOT_RELEASE_TAG }} and export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          BIN_DIR="$HOME/.cache/godot-ci/${GODOT_RELEASE_TAG}"
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_TEMPLATES_DIR}"
+          mkdir -p "$BIN_DIR" "$TPL_DIR"
+
+          curl -fsSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64.zip" \
+            -o /tmp/godot.zip
+          echo "${GODOT_LINUX_SHA512}  /tmp/godot.zip" | sha512sum -c -
+          unzip -q /tmp/godot.zip -d "$BIN_DIR"
+          mv "$BIN_DIR/Godot_v${GODOT_RELEASE_TAG}_linux.x86_64" "$BIN_DIR/godot"
+          chmod +x "$BIN_DIR/godot"
+          rm -f /tmp/godot.zip
+
+          curl -fsSL "https://github.com/godotengine/godot-builds/releases/download/${GODOT_RELEASE_TAG}/Godot_v${GODOT_RELEASE_TAG}_export_templates.tpz" \
+            -o /tmp/templates.tpz
+          echo "${GODOT_TEMPLATES_SHA512}  /tmp/templates.tpz" | sha512sum -c -
+          unzip -q /tmp/templates.tpz -d /tmp/templates-extract
+          mv /tmp/templates-extract/templates/* "$TPL_DIR/"
+          rm -rf /tmp/templates.tpz /tmp/templates-extract
+
+      - name: Cache Stockfish 19 (Linux + Web WASM)
+        id: sf-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/stockfish-ci
+          key: stockfish-ci-${{ env.STOCKFISH_TAG }}-${{ env.STOCKFISH_JS_TAG }}-v1
+
+      - name: Fetch Stockfish 19 (Linux + Web WASM)
+        if: steps.sf-cache.outputs.cache-hit != 'true'
+        run: |
+          chmod +x scripts/fetch_stockfish.sh
+          ./scripts/fetch_stockfish.sh web "$HOME/.cache/stockfish-ci"
+          ./scripts/fetch_stockfish.sh linux "$HOME/.cache/stockfish-ci"
+
+      - name: Add Godot to PATH
+        run: echo "$HOME/.cache/godot-ci/${GODOT_RELEASE_TAG}" >> "$GITHUB_PATH"
+
+      - name: Verify Godot & Stockfish versions
+        run: |
+          godot --headless --version
+          printf "uci\nquit\n" | "$HOME/.cache/stockfish-ci/linux/stockfish" | head -n 3
+
+      - name: Import project resources
+        run: godot --headless --path game --import
+
+      - name: Run headless smoke tests (with live Stockfish 19)
+        env:
+          STOCKFISH_PATH: ${{ runner.home }}/.cache/stockfish-ci/linux/stockfish
+        run: godot --headless --path game --script ../scripts/ci_smoke_test.gd
+
+      - name: Export Web, Linux, and Windows builds
+        run: |
+          set -euo pipefail
+          mkdir -p build/web build/linux build/windows
+          godot --headless --path game --export-release "Web" ../build/web/index.html
+          python3 scripts/finalize_web_export.py build/web "$HOME/.cache/stockfish-ci/web"
+          godot --headless --path game --export-release "Linux" ../build/linux/chess.x86_64
+          godot --headless --path game --export-release "Windows Desktop" ../build/windows/chess.exe
+
+      - name: Upload Web preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chess-web-preview
+          path: build/web/
+          retention-days: 7

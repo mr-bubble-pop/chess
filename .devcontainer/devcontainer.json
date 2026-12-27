@@ -1,0 +1,80 @@
+{
+  "name": "Chess Game (Godot 4 + Rust/C++ GDExtension DevContainer)",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "workspaceFolder": "/workspace",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached",
+  "remoteUser": "dev",
+  "updateRemoteUserUID": true,
+  "runArgs": [
+    "--init",
+    "--cap-drop=ALL",
+    "--security-opt=no-new-privileges:true",
+    "--pids-limit=1024",
+    "--shm-size=2gb"
+  ],
+  "mounts": [
+    "source=chess-game-cargo-registry-${devcontainerId},target=/home/dev/.cargo/registry,type=volume",
+    "source=chess-game-cargo-git-${devcontainerId},target=/home/dev/.cargo/git,type=volume",
+    "source=chess-game-gradle-${devcontainerId},target=/home/dev/.gradle,type=volume",
+    "source=chess-game-emscripten-cache-${devcontainerId},target=/home/dev/.cache/emscripten,type=volume",
+    "source=chess-game-agy-cli-${devcontainerId},target=/home/dev/.gemini/antigravity-cli,type=volume",
+    "source=chess-game-keyrings-${devcontainerId},target=/home/dev/.local/share/keyrings,type=volume"
+  ],
+  "forwardPorts": [8060, 6005, 6006],
+  "portsAttributes": {
+    "8060": {
+      "label": "Godot Web Export Server (COOP/COEP)",
+      "onAutoForward": "notify"
+    },
+    "6005": {
+      "label": "Godot GDScript LSP",
+      "onAutoForward": "silent"
+    },
+    "6006": {
+      "label": "Godot DAP Debugger",
+      "onAutoForward": "silent"
+    }
+  },
+  "containerEnv": {
+    "GODOT_VERSION": "4.7.2",
+    "JAVA_HOME": "/usr/lib/jvm/java-17-openjdk-amd64",
+    "ANDROID_HOME": "/opt/android-sdk",
+    "ANDROID_SDK_ROOT": "/opt/android-sdk",
+    "ANDROID_NDK_ROOT": "/opt/android-sdk/ndk/29.0.14206865",
+    "ANDROID_USER_HOME": "/home/dev/.android",
+    "EMSDK": "/opt/emsdk",
+    "EM_CACHE": "/home/dev/.cache/emscripten",
+    "CHROME_BIN": "/usr/bin/chromium",
+    "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": "1",
+    "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH": "/usr/bin/chromium",
+    "XDG_RUNTIME_DIR": "/tmp/runtime-dev",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/tmp/runtime-dev/bus",
+    "SSH_AUTH_SOCK": ""
+  },
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": ""
+  },
+  "postCreateCommand": "/usr/local/bin/post-create.sh",
+  "postStartCommand": "/usr/local/bin/ensure-keyring.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "geequlim.godot-tools",
+        "rust-lang.rust-analyzer",
+        "tamasfe.even-better-toml",
+        "ms-vscode.cpptools",
+        "ms-python.python"
+      ],
+      "settings": {
+        "editor.formatOnSave": true,
+        "godotTools.editorPath.godot4": "/usr/local/bin/godot",
+        "python.defaultInterpreterPath": "/opt/chess-venv/bin/python",
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "remote.autoForwardPorts": false
+      }
+    }
+  }
+}

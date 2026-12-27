@@ -1,0 +1,48 @@
+# Godot 4 imported cache & local state
+game/.godot/
+game/.mono/
+game/.import/
+game/android/
+game/data_*/
+game/mono_crash.*.json
+game/override.cfg
+
+# Exported build artifacts (built by CI / local export)
+build/
+dist/
+*.pck
+*.wasm
+*.apk
+*.aab
+*.exe
+*.dmg
+*.AppImage
+
+# Secrets, signing keys, and environment files
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+.env
+.env.*
+service-account*.json
+*credentials*.json
+
+# Python / Node / IDE / OS clutter
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.bak
+*.orig
+*~
+*.log
+*.tmp
+
+# Local ad-hoc screenshots
+Screenshot_*.png
